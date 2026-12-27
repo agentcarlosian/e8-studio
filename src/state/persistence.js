@@ -38,6 +38,7 @@ const PERSISTABLE = new Set([
   'cameraSpeed', 'cameraDistance', 'cameraRotation', 'cameraPhi', 'cameraPath', 'cameraMode',
   'cameraBookmarks', 'compareShape', 'rootSubset', 'presentationMode', 'teachingMode',
   'adaptivePixelRatio',
+  'panelMode',
   'showStarfield', // legacy — kept for backward-compat reads
   'galleryPreset',
   'mobileQuality', 'reducedMode', 'firstVisualMode', 'activeUnlock',

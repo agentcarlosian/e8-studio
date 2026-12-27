@@ -462,7 +462,7 @@ aside#panel {
   grid-area: side;
   background: linear-gradient(180deg, var(--bg-1), var(--bg-0));
   border-right: 1px solid var(--line);
-  overflow: hidden;
+  overflow: visible;
   padding: 0;
   display: flex;
   flex-direction: column;
