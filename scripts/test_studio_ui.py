@@ -36,7 +36,10 @@ def main():
                     page.locator('.exploration-routes [data-act="openLearningCenter"]').click()
                     assert page.locator('#learning-lesson-title').inner_text() == 'Why exactly five regular solids?'
                     page.locator('[data-modal-close]').click()
-                    page.locator('.exploration-routes [data-act="openPresets"]').click()
+                    assert page.locator('.exploration-invite').count() == 0, 'Start Here must dismiss after a learning path'
+                    if width <= 390 and page.locator('[data-act="openPresets"]').count() == 0:
+                        page.get_by_role('button', name='Open controls', exact=True).click()
+                    page.locator('[data-act="openPresets"]').click()
                     assert page.locator('.preset-card').count() == 24
                     page.locator('[data-modal-close]').click()
                     assert page.locator('.view-card').count() == 9
@@ -45,7 +48,7 @@ def main():
                     assert abs(metrics['cards'][0]['y'] - metrics['cards'][2]['y']) < 1, 'view cards must form a three-column grid'
                     assert all(r['width']>=44 and r['height']>=44 for r in metrics['cards']), metrics
                     page.evaluate("window.__app.setParam('bgIntensity', 0)")
-                    page.locator('.exploration-invite [data-act="startQuickStart"]').click()
+                    page.evaluate('() => window.__app.startQuickStart()')
                     page.wait_for_selector('#quick-start-coach')
                     assert page.evaluate('window.__app.params.view') == 'e8coxeter'
                     assert page.evaluate('window.__app.params.showRings') is True
@@ -84,9 +87,25 @@ def main():
                     page.locator('[data-act="switchView"][data-arg="e8coxeter"]').click()
                     page.wait_for_timeout(400)
                     assert page.locator('#ps-motion').inner_text().strip(), 'motion status must survive rerenders'
+                    page.locator('[data-act="switchView"][data-arg="platonic"]').click()
+                    page.wait_for_function("() => document.getElementById('footer-right')?.textContent.includes('Platonic')")
+                    page.locator('[data-act="switchView"][data-arg="platonic"]').click()
+                    page.keyboard.press('3')
+                    page.wait_for_function("() => window.__app.params.view === 'e8coxeter'")
+                    page.locator('#panel-tab-style').click()
+                    page.evaluate("() => window.dispatchEvent(new Event('pagehide'))")
+                    page.reload(wait_until='domcontentloaded')
+                    page.wait_for_function('() => !!window.__app?.currentView')
+                    assert page.evaluate('window.__app.params.panelMode') == 'style', 'workspace tab must persist across reloads'
+                    page.evaluate("() => window.__app.setPanelMode('scene')")
                     page.evaluate("window.__app.switchView('quasicrystal')")
                     status = page.locator('#ps-status').inner_text().lower()
                     assert 'pattern' in status and 'icosahedron' not in status, status
+                    if width <= 390:
+                        box = page.locator('.quasi-compare-launch').bounding_box()
+                        if not box or box['x'] < 0 or box['y'] < 0 or box['y'] + box['height'] > page.viewport_size['height']:
+                            page.get_by_role('button', name='Open controls', exact=True).click()
+                    page.locator('.quasi-compare-launch').scroll_into_view_if_needed()
                     page.locator('.quasi-compare-launch').click()
                     page.wait_for_function("() => document.querySelector('.quasi-comparison-stats')?.textContent.includes('accepted')")
                     assert page.locator('[data-quasi-canvas]').count() == 3

@@ -1242,7 +1242,26 @@ function formatOverlayNumber(value) {
   return Number.isInteger(value) ? value : Number(value.toFixed(1));
 }
 
+const FOOTER_CAPTIONS = Object.freeze({
+  bloom: 'Platonic source · 600-cell stages · E8 plane',
+  platonic: '5 Platonic solids · 4 star polyhedra',
+  e8coxeter: '240 roots · 8 dimensions · 1 symmetry group',
+  quasicrystal: '8D lattice · 6D window · 2D pattern',
+  polytope: '6 regular 4-polytopes',
+  raymarched: '240 roots · raymarched E8 surface',
+  rootlab: 'Rank-2 root systems from reflections',
+  tiling: 'Coxeter multigrid rhombus tilings',
+  dynkin: 'E6 · E7 · E8 simple-root diagrams',
+});
+
+function updateFooterCaption(viewId) {
+  const footer = document.getElementById('footer-right');
+  if (!footer) return;
+  footer.textContent = FOOTER_CAPTIONS[viewId] || FOOTER_CAPTIONS.e8coxeter;
+}
+
 function updateOverlays(viewId) {
+  updateFooterCaption(viewId);
   const tl = document.getElementById('ov-tl');
   const tr = document.getElementById('ov-tr');
   const bl = document.getElementById('ov-bl');
@@ -1425,13 +1444,18 @@ function startQuickStart() {
       refreshPanel();
     },
     onDismiss() {
-      try { localStorage.setItem('e8_quick_start_seen_v1', 'true'); } catch {}
+      markOnboardingSeen();
       refreshPanel();
     },
     restoreFocus(invoker) {
+      const usableInvoker = invoker?.isConnected
+        && invoker !== document.body
+        && invoker !== document.documentElement
+        && invoker.getClientRects().length
+        && (typeof invoker.checkVisibility !== 'function' || invoker.checkVisibility());
       const target = isSmallTouchScreen()
         ? document.getElementById('desktop-controls-toggle')
-        : (invoker?.isConnected ? invoker : document.querySelector('[data-act="startQuickStart"]'));
+        : (usableInvoker ? invoker : document.querySelector('[data-act="startQuickStart"]'));
       target?.focus({ preventScroll: true });
     },
   });
@@ -1569,7 +1593,7 @@ function defaultParams() {
     polyRotationSpeed: 0.18,
     seed: 7,
     paused: false,
-    intro: !prefersReducedMotion,
+    intro: false,
     // SDF rendering controls (Step 2)
     sdfSphereR: 0.08,         // sphere radius (multiplied by baseScale)
     sdfBlend: 0.03,           // smin blend k
@@ -1964,8 +1988,10 @@ function renderCommandList(host, query = '') {
     .filter(item => commandMatches(item, query))
     .slice(0, 18);
   list.innerHTML = matches.map((item, i) =>
-    `<button data-cmd="${item.id}" class="${i === 0 ? 'cmd-active' : ''}" role="option" aria-selected="${i === 0 ? 'true' : 'false'}">${item.label}</button>`
-  ).join('') || '<div class="cmd-empty">No matching command</div>';
+    `<button id="cmd-option-${i}" data-cmd="${item.id}" class="${i === 0 ? 'cmd-active' : ''}" role="option" aria-selected="${i === 0 ? 'true' : 'false'}">${item.label}</button>`
+  ).join('') || '<div class="cmd-empty" role="status">No matching command</div>';
+  const search = host.querySelector('[data-cmd-search]');
+  if (search) search.setAttribute('aria-activedescendant', matches.length ? 'cmd-option-0' : '');
 }
 
 function setActiveCommand(host, nextIdx) {
@@ -1977,6 +2003,8 @@ function setActiveCommand(host, nextIdx) {
     button.setAttribute('aria-selected', i === idx ? 'true' : 'false');
   });
   buttons[idx].scrollIntoView({ block: 'nearest' });
+  const search = host.querySelector('[data-cmd-search]');
+  if (search) search.setAttribute('aria-activedescendant', buttons[idx].id || '');
 }
 
 let commandPaletteReturnFocus = null;
@@ -2026,8 +2054,8 @@ function ensureCommandPalette() {
   host.innerHTML = `
     <div class="cmd-box" role="dialog" aria-modal="true" aria-label="Command palette">
       <button class="cmd-close" data-cmd-close aria-label="Close command palette">x</button>
-      <input class="cmd-search" data-cmd-search type="search" placeholder="Search commands" aria-label="Search commands" autocomplete="off">
-      <div class="cmd-list" data-cmd-list role="listbox" aria-label="Commands"></div>
+      <input class="cmd-search" data-cmd-search type="search" placeholder="Search commands" aria-label="Search commands" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list">
+      <div class="cmd-list" id="cmd-list" data-cmd-list role="listbox" aria-label="Commands"></div>
     </div>
   `;
   renderCommandList(host);
@@ -2292,7 +2320,7 @@ function ensureLearningModal() {
       return;
     }
     if (e.key !== 'Tab') return;
-    const focusable = [...host.querySelectorAll('button:not(:disabled), a[href], summary, input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')].filter(element => element.getClientRects().length && element.checkVisibility());
+    const focusable = [...host.querySelectorAll('button:not(:disabled), a[href], summary, input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')].filter(element => element.getClientRects().length && (typeof element.checkVisibility !== 'function' || element.checkVisibility()));
     if (!focusable.length) { e.preventDefault(); host.querySelector('.learning-dialog')?.focus(); return; }
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
@@ -2417,7 +2445,20 @@ function applyLearningExperimentStep(lessonId, stepId) {
   return true;
 }
 
+function markOnboardingSeen() {
+  try { localStorage.setItem('e8_quick_start_seen_v1', 'true'); } catch {}
+}
+
+function dismissExplorationInviteIfPresent() {
+  let seen = false;
+  try { seen = localStorage.getItem('e8_quick_start_seen_v1') === 'true'; } catch {}
+  if (seen && !document.querySelector('.exploration-invite')) return;
+  markOnboardingSeen();
+  refreshPanel();
+}
+
 function openLearningCenter(lessonId = null, { scrollTop = 0, focusSelector = null } = {}) {
+  dismissExplorationInviteIfPresent();
   if (!lessonId) {
     const host = showLearningModal(renderLearningHome(learningProgress, params?.view || 'e8coxeter'));
     host.querySelector('.learning-dialog')?.classList.add('learning-center-dialog', 'learning-home-dialog');
@@ -3267,7 +3308,14 @@ window.__app = {
   openCheatsheet() { openCheatsheetModal(); },
   openTimeline() { openTimelineModal(); },
   openProofs() { openProofsModal(); },
-  openPresets() { openPresetBrowserModal(); },
+  openPresets() {
+    dismissExplorationInviteIfPresent();
+    openPresetBrowserModal();
+  },
+  dismissExplorationInvite() {
+    markOnboardingSeen();
+    refreshPanel();
+  },
   openVideoExport() { openVideoExportModal(); },
   exportPostcard(format = 'png') { return exportPostcardAsset(format); },
   setMobileQuality(level) {
@@ -3728,7 +3776,7 @@ window.__app = {
   setPanelMode(mode) {
     if (mode === 'create') mode = 'scene';
     if (!['scene', 'style', 'learn'].includes(mode)) return;
-    updateParam('panelMode', mode, { save: false });
+    updateParam('panelMode', mode);
   },
   setCameraMode(mode) {
     updateParam('cameraMode', mode, { refresh: false });
@@ -4963,13 +5011,12 @@ async function main() {
     // fields). Without this guard, pressing 's' to type would save a PNG,
     // 'r' would reseed, space would pause, etc. Cmd/Ctrl+K above still works.
     const t = e.target;
-    const isEditable = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    const isEditable = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
     if (isEditable) return;
-    // Modifier-free shortcuts belong to the artwork surface. Buttons, tabs,
-    // links and disclosure summaries retain their normal Space/letter behavior.
-    const canvas = document.getElementById('canvas');
-    const shortcutSurface = t === document.body || t === document.documentElement || t === canvas;
-    if (!shortcutSurface) return;
+    // Space and Enter still activate the focused control. Other studio
+    // shortcuts remain available after using the panel, matching the README.
+    const activatesControl = t && (t.tagName === 'BUTTON' || t.tagName === 'SUMMARY' || t.tagName === 'A' || t.getAttribute?.('role') === 'tab' || t.getAttribute?.('role') === 'button');
+    if (activatesControl && (e.key === ' ' || e.key === 'Enter')) return;
     if (params.intro) params.intro = false;  // any keypress dismisses intro
     if (e.key === ' ') {
       e.preventDefault();

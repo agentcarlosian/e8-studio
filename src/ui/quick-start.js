@@ -55,9 +55,24 @@ export function createQuickStart({ applyStep, onDismiss = () => {}, restoreFocus
   }
 
   function onKeyDown(event) {
-    if (!coach || event.key !== 'Escape' || event.defaultPrevented) return;
+    if (!coach || event.defaultPrevented) return;
     // A modal opened while exploring owns its Escape key until it closes.
     if (event.target?.closest?.('[aria-modal="true"]') || shouldYieldEscape()) return;
+    if (event.key === 'Tab') {
+      const focusable = [...coach.querySelectorAll('button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])')];
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === coach.querySelector('#quick-start-heading'))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+    if (event.key !== 'Escape') return;
     event.preventDefault();
     event.stopPropagation();
     close();
