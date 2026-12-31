@@ -158,18 +158,51 @@ export function createPlatonicView({ data, palette, scale: baseScale, context = 
     // and mobile; the View toggle makes them available when useful.
     const pointGeo = new THREE.BufferGeometry();
     pointGeo.setAttribute('position', new THREE.BufferAttribute(positions.slice(), 3));
-    const pointMaterial = new THREE.PointsMaterial({
-      color: new THREE.Color(colorAt(palette, Math.min(1, colorT + 0.25), blendMode)),
-      size: 0.075 * worldScale,
-      sizeAttenuation: true,
+    const pointColor = new THREE.Color(colorAt(palette, Math.min(1, colorT + 0.25), blendMode));
+    const pointMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uPixelRatio: { value: typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1 },
+        uBaseSize: { value: 0.075 * worldScale },
+        uOpacity: { value: 0.95 },
+        uTime: { value: 0 },
+        uFXMode: { value: 0 },
+        uFXIntensity: { value: 0.5 },
+        uColor: { value: pointColor },
+      },
+      vertexShader: `
+        uniform float uPixelRatio;
+        uniform float uBaseSize;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = uBaseSize * uPixelRatio * (300.0 / max(0.001, -mv.z));
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        uniform int uFXMode;
+        uniform float uFXIntensity;
+        uniform float uTime;
+        void main() {
+          vec2 c = gl_PointCoord - vec2(0.5);
+          float d = length(c);
+          if (d > 0.5) discard;
+          float a = smoothstep(0.5, 0.08, d);
+          vec3 col = uColor;
+          if (uFXMode == 1) col += uColor * smoothstep(0.5, 0.05, d) * uFXIntensity * 1.8;
+          if (uFXMode == 21) col = mix(col, vec3(0.35, 0.95, 1.0), 0.45 * uFXIntensity);
+          gl_FragColor = vec4(col, a * uOpacity);
+        }
+      `,
       transparent: true,
-      opacity: 0.95,
       depthWrite: false,
     });
     const pointObject = new THREE.Points(pointGeo, pointMaterial);
     pointObject.name = 'platonic-vertex-nodes';
     pointObject.visible = !!runtimeParams().showVertices;
     group.add(pointObject);
+    materials.push(pointMaterial);
 
     // Record everything the morph deformer needs to rewrite the buffers in place
     // (no object churn → no fxRuntime leak, smooth live morphing + auto-animate).
@@ -314,7 +347,11 @@ export function createPlatonicView({ data, palette, scale: baseScale, context = 
       }
       for (const solid of group.userData.solids || []) {
         solid.pointObject.visible = !!params.showVertices;
-        solid.pointMaterial.size = 0.075 * solid.worldScale * (params.pointScale || 1);
+        if (solid.pointMaterial.uniforms?.uBaseSize) {
+          solid.pointMaterial.uniforms.uBaseSize.value = 0.075 * solid.worldScale * (params.pointScale || 1);
+        } else {
+          solid.pointMaterial.size = 0.075 * solid.worldScale * (params.pointScale || 1);
+        }
       }
       for (const child of group.children) {
         if (child.name === 'platonic-faces' || child.name === 'star-polyhedron-faces') child.visible = params.showFaces !== false;

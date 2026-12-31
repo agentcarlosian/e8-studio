@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Made presentation fill the window, kept a persistent Exit full screen control, and restored the canvas after WebGL context loss without a full reload.
+- Faced Dynkin, Tiling Lab, and Root Lab toward the camera, and placed Dynkin weight labels on their nodes.
+- Showed Start Here on the phone-browser canvas, restored truncated HUD context, kept the phone title clear of the top-right readout, and kept planar teaching views readable on first open.
+- Applied catalog effects to 4D polytope faces and Platonic vertex nodes, removed the duplicate Space starfield, and kept Quasicrystal on its clean renderer.
+- Preserved a saved background mood when Low quality temporarily draws Void, and dimmed the densest environments so the figure stays readable.
 - Dismissed the Start Here chooser after any first-run path, added an explicit close control, restored View/Visuals/Learn across reloads, and kept studio keyboard shortcuts available after using the panel.
 - Moved the Tools menu off the view grid, made the footer caption follow the active view, and tightened command-palette and guided-tour keyboard semantics.
 - Made ambient camera drift an explicit Motion choice. Static Coxeter scenes now stay still with FX Off; older saved defaults and scene links no longer silently re-enable drift, while deliberate choices persist. Manual Coxeter/Petrie drags now stop at pointer release instead of adding several seconds of hidden flick momentum.

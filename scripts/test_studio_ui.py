@@ -30,16 +30,23 @@ def main():
                     page.wait_for_timeout(500)
                     assert page.locator('#quick-start-coach').count() == 0, 'guide must be opt-in'
                     if width <= 390:
-                        page.get_by_role('button', name='Open controls', exact=True).click()
-                    assert page.locator('.exploration-routes button').count() == 3
+                        invite = page.locator('#canvas-start-here .exploration-routes button')
+                        assert invite.count() == 3, 'phone first run must show Start Here on the canvas'
+                        box = page.locator('#canvas-start-here').bounding_box()
+                        assert box and box['width'] > 200 and box['y'] > 80, box
+                    else:
+                        assert page.locator('#panel .exploration-routes button').count() == 3
                     page.screenshot(path=str(output/f'start-here-{width}.png'))
-                    page.locator('.exploration-routes [data-act="openLearningCenter"]').click()
+                    page.locator('.exploration-invite:visible [data-act="openLearningCenter"]').click()
                     assert page.locator('#learning-lesson-title').inner_text() == 'Why exactly five regular solids?'
                     page.locator('[data-modal-close]').click()
                     assert page.locator('.exploration-invite').count() == 0, 'Start Here must dismiss after a learning path'
-                    if width <= 390 and page.locator('[data-act="openPresets"]').count() == 0:
-                        page.get_by_role('button', name='Open controls', exact=True).click()
-                    page.locator('[data-act="openPresets"]').click()
+                    presets = page.locator('[data-act="openPresets"]').first
+                    if width <= 390:
+                        box = presets.bounding_box()
+                        if not box or box['x'] < 0 or box['x'] + box['width'] > width or box['y'] < 0:
+                            page.get_by_role('button', name='Open controls', exact=True).click()
+                    presets.click()
                     assert page.locator('.preset-card').count() == 24
                     page.locator('[data-modal-close]').click()
                     assert page.locator('.view-card').count() == 9
@@ -135,6 +142,43 @@ def main():
                         page.evaluate("window.__app.setMobileQuality('low')")
                         assert page.evaluate("!!window.__app.currentView.object3d.material?.userData?.sdfQuality"), 'loaded SDF view rebuilds synchronously'
                         page.evaluate("window.__app.setMobileQuality('high')")
+                    if width == 1440:
+                        page.evaluate("() => window.__app.setLayout('presentation')")
+                        page.wait_for_timeout(250)
+                        stage = page.evaluate('''() => {
+                          const canvas = document.getElementById('canvas');
+                          const hint = document.getElementById('fs-exit-hint');
+                          return {
+                            canvas: canvas.getBoundingClientRect(),
+                            window: { w: innerWidth, h: innerHeight },
+                            hintHidden: hint.hidden,
+                            hintText: hint.innerText,
+                          };
+                        }''')
+                        assert abs(stage['canvas']['width'] - stage['window']['w']) < 2, stage
+                        assert abs(stage['canvas']['height'] - stage['window']['h']) < 2, stage
+                        assert stage['hintHidden'] is False and 'Exit full screen' in stage['hintText'], stage
+                        page.locator('#fs-exit-hint').click()
+                        page.wait_for_function("() => document.body.dataset.layout !== 'presentation'")
+                        page.evaluate("() => window.__app.switchView('dynkin')")
+                        page.wait_for_timeout(500)
+                        labels = page.evaluate('''() => {
+                          const canvas = document.getElementById('canvas').getBoundingClientRect();
+                          const nodes = [...document.querySelectorAll('#dynkin-lambda-container > div')];
+                          return nodes.map(el => {
+                            const r = el.getBoundingClientRect();
+                            return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+                          }).filter(p => p.x >= canvas.left && p.x <= canvas.right && p.y >= canvas.top && p.y <= canvas.bottom);
+                        }''')
+                        assert len(labels) >= 6, labels
+                        page.evaluate("() => { window.__app.setParam('bgMode','starfield'); }")
+                        stars = page.evaluate('''() => {
+                          const names = [];
+                          window.__app.scene.traverse(o => { if (o.name === 'starfield' || o.name === 'bg-starfield') names.push({ name: o.name, visible: o.visible }); });
+                          return names;
+                        }''')
+                        assert any(item['name']=='bg-starfield' and item['visible'] for item in stars), stars
+                        assert all(item['name'] != 'starfield' or item['visible'] is False for item in stars), stars
                     page.evaluate("window.__app.switchView('e8coxeter')")
                     page.screenshot(path=str(output/f'studio-{width}.png'))
                     if width<=390:

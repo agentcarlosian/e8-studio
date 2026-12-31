@@ -11,7 +11,7 @@
 
 import { renderViewCards, renderExplorationInvite } from './view-cards.js';
 import { PALETTE_PRESETS, SHIFT_PRESETS, COLORINGS, colorAt, palettePreviewCSS } from './palettes.js';
-import { BACKGROUND_PRESETS, backgroundModesForQuality } from './backgrounds.js';
+import { BACKGROUND_PRESETS, backgroundModesForQuality, coerceBackgroundForQuality } from './backgrounds.js';
 import { renderCartanMatrix } from '../math/cartan.js';
 import { renderBrackets } from '../math/brackets.js';
 import { THEMES, THEME_LABELS } from './theme.js';
@@ -527,6 +527,10 @@ function renderStyleSection(params, data, uiState = {}) {
     html += `<button class="${params.bgMode === m ? 'on' : ''}" ${pressed(params.bgMode === m)} data-act="setBgMode" data-arg="${m}" title="${background.description} · ${background.quality} quality">${background.label}</button>`;
   }
   html += '</div>';
+  if (params.bgMode && coerceBackgroundForQuality(params.bgMode, quality) !== params.bgMode) {
+    const label = BACKGROUND_PRESETS[params.bgMode]?.label || params.bgMode;
+    html += `<div class="ps-help">${label} needs a higher quality tier. The canvas shows Void until quality returns, and this mood stays selected.</div>`;
+  }
   html += slider('Brightness', 'bgIntensity', params.bgIntensity ?? 0.7, 0, 1.5, 0.05, v => Math.round(v * 100) + '%');
 
   // Keep the full color catalog together rather than splitting it into
@@ -1155,7 +1159,7 @@ export class ControlPanel {
         <div class="ps-scroll" id="ps-body" role="tabpanel" aria-labelledby="panel-tab-${workspace}"></div>
         <div class="panel-footer" role="group" aria-label="Studio actions">
           <button data-act="resetConfig" title="Reset this model's visuals and motion"><span style="font-size:13px">↺</span> Reset</button>
-          <button data-act="surprise" title="Surprise: randomize view, palette, FX, shape, and shift settings for discovery"><span style="font-size:13px">✦</span> Surprise</button>
+          <button data-act="surprise" title="Surprise: randomize view, palette, shape, and shift settings for discovery. Quasicrystal stays on its clean renderer."><span style="font-size:13px">✦</span> Surprise</button>
           <button data-act="shareSnapshot" title="Save a snapshot of the current render"><span style="font-size:13px">▣</span> Snapshot</button>
           <button data-act="sharePage" title="Copy a link to this scene"><span style="font-size:13px">⎘</span> Share</button>
           <button data-act="togglePresentationMode" title="Full screen: hide all chrome (press Esc to exit)"><span style="font-size:13px">⛶</span> Full</button>

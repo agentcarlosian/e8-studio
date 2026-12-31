@@ -35,6 +35,7 @@ import {
 } from './fx/fx-catalog.js';
 import { BGRuntime, BG_MODES } from './fx/bg-runtime.js';
 import { backgroundModesForQuality, coerceBackgroundForQuality, normalizeBackgroundMode } from './ui/backgrounds.js';
+import { renderExplorationInvite } from './ui/view-cards.js';
 import { PRESETS, applyPreset } from './state/presets.js';
 import { GALLERY_PRESETS, galleryPresetById, adjacentGalleryPreset, createGalleryBaseline } from './state/gallery.js';
 import { planViewTransition } from './state/view-transition.js';
@@ -43,8 +44,12 @@ import {
   CameraController,
   CAMERA_DEFAULT_DISTANCE,
   CAMERA_TOUCH_DEFAULT_DISTANCE,
+  PLANAR_CAMERA_VIEWS,
   autoZoomDistance,
   autoZoomPhaseForDistance,
+  cameraDistanceForView,
+  cameraPoseForView,
+  isDefaultOrbitPose,
 } from './state/camera.js';
 import { ExportRecordingService, isCapacitorNative } from './services/export-recording.js';
 import { createResourceScope } from './platform/resource-scope.js';
@@ -340,9 +345,42 @@ function applyCameraDamping(dt) {
   return cameraController.applyDamping(dt, camera, camTarget, params);
 }
 
-function resetCameraPose() {
-  const distance = syncDesktopTouchShell() ? CAMERA_TOUCH_DEFAULT_DISTANCE : CAMERA_DEFAULT_DISTANCE;
-  cameraController.reset(distance, camera, camTarget, params);
+let syncCanvasSize = () => {};
+
+function resetCameraPose(view = params?.view) {
+  const base = syncDesktopTouchShell() ? CAMERA_TOUCH_DEFAULT_DISTANCE : CAMERA_DEFAULT_DISTANCE;
+  const distance = cameraDistanceForView(view, base);
+  cameraController.reset(distance, camera, camTarget, params, cameraPoseForView(view));
+}
+
+function renderedBackgroundMode() {
+  if (!params) return 'void';
+  if (params.reducedMode) return 'void';
+  return coerceBackgroundForQuality(params.bgMode || 'void', params.mobileQuality || 'high');
+}
+
+function renderedBackgroundIntensity() {
+  const base = params?.bgIntensity ?? 0.7;
+  const mode = renderedBackgroundMode();
+  if (mode === 'quantum' || mode === 'plasma' || mode === 'mandala') {
+    return Math.min(1.5, base * 0.72);
+  }
+  return base;
+}
+
+function applyBackgroundPresentation() {
+  if (!bgRuntime) return;
+  bgRuntime.setMode(renderedBackgroundMode());
+  bgRuntime.setIntensity(renderedBackgroundIntensity());
+}
+
+function syncCanvasExplorationInvite() {
+  const host = document.getElementById('canvas-start-here');
+  if (!host) return;
+  const touch = document.body.classList.contains('desktop-touch-shell');
+  const markup = touch ? renderExplorationInvite() : '';
+  host.innerHTML = markup;
+  host.hidden = !markup;
 }
 
 // View renderers share one params object, but their animation controllers are
@@ -360,8 +398,10 @@ function stabilizeViewTransition(fromView, toView, options = {}) {
   // Each renderer starts with a deterministic frame. Manual framing remains
   // stable during same-view rebuilds (palette, blend mode, etc.).
   if (transition.resetCamera) {
-    resetCameraPose();
+    resetCameraPose(toView);
     params.cameraDistance = cameraController.distance;
+    params.cameraRotation = cameraController.theta;
+    params.cameraPhi = cameraController.phi;
   } else {
     cameraController.distance = clampCameraDistance(params.cameraDistance, cameraController.distance);
     syncCameraTargets();
@@ -472,13 +512,12 @@ function applyQualityProfile({ launch = false } = {}) {
   if (params.reducedMode) {
     params.mobileQuality = 'low';
     params.fxMode = 'none';
-    params.bgMode = 'void';
     params.showAmbient = false;
     params.autoRotate = false;
     params.cameraOrbit = false;
     params.cameraPath = 'manual';
   }
-  params.bgMode = coerceBackgroundForQuality(params.bgMode || 'void', params.mobileQuality);
+  params.bgMode = normalizeBackgroundMode(params.bgMode || 'void');
   if (renderer) {
     // A deliberate quality change should be able to restore resolution as well
     // as lower it. The old min(current, cap) path left High permanently stuck
@@ -486,7 +525,7 @@ function applyQualityProfile({ launch = false } = {}) {
     setRenderPixelRatio(initialPixelRatio());
   }
   if (fxRuntime) fxRuntime.setMode(params.fxMode || 'none');
-  if (bgRuntime) bgRuntime.setMode(params.bgMode || 'void');
+  applyBackgroundPresentation();
 }
 
 function installStartupInteractionProbe() {
@@ -596,9 +635,43 @@ function installWebGLContextHandlers(canvas) {
     showRenderFallback('The live render paused', 'The graphics context was lost. Open the 2D Studio, or retry after it returns.', { webglUnavailable: true });
   });
   canvas.addEventListener('webglcontextrestored', () => {
-    showSavedToast('Graphics context restored');
-    location.reload();
+    try {
+      recoverGraphicsContext();
+      hideRenderFallback();
+      showSavedToast('Graphics context restored');
+    } catch (error) {
+      console.warn('[webgl] restore failed, reloading', error);
+      location.reload();
+    }
   });
+}
+
+function recoverGraphicsContext() {
+  const canvas = document.getElementById('canvas');
+  if (!canvas) throw new Error('Canvas missing');
+  try { renderer?.dispose?.(); } catch {}
+  renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'default',
+    alpha: false,
+    preserveDrawingBuffer: true,
+  });
+  renderer.setClearColor(new THREE.Color(0x07070c), 1.0);
+  const w = canvas.clientWidth || canvas.parentElement?.clientWidth || 1;
+  const h = canvas.clientHeight || canvas.parentElement?.clientHeight || 1;
+  renderer.setSize(w, h, false);
+  if (camera) {
+    camera.aspect = w / Math.max(1, h);
+    camera.updateProjectionMatrix();
+  }
+  setRenderPixelRatio(initialPixelRatio());
+  if (params) {
+    params.reducedMode = false;
+    applyQualityProfile();
+  }
+  if (currentView && params) switchView(params.view, { save: false, resetSelection: false });
+  syncCanvasSize();
 }
 
 function installVisibilityHandlers() {
@@ -936,7 +1009,7 @@ function initThree() {
   stars.renderOrder = -1000;  // behind everything
   stars.frustumCulled = false;
   starGroup.add(stars);
-  starGroup.visible = false;  // off by default
+  starGroup.visible = false;  // legacy 3D field stays off; Space uses BGRuntime
   scene.add(starGroup);
 
   // Update the star uTime every frame (cheaper than rebuilding)
@@ -962,8 +1035,7 @@ function initThree() {
   // Background runtime: full-screen quad with 8 shader moods.
   // Replaces the legacy `scene.background = Color` + optional starfield group.
   bgRuntime = new BGRuntime(scene, camera);
-  bgRuntime.setMode(params.bgMode || 'void');
-  bgRuntime.setIntensity(params.bgIntensity ?? 0.7);
+  applyBackgroundPresentation();
   // Note: bg-runtime.setMode handles scene.background itself per mode.
   // For 'void' mode it preserves the palette-driven scene.background;
   // for shader moods it sets scene.background = null so the quad shows through.
@@ -973,6 +1045,7 @@ function initThree() {
   // Apply persisted theme + layout immediately on boot, before panel renders.
   applyTheme(params.theme || 'dark-gold');
   applyLayout(params.layout);
+  requestAnimationFrame(() => syncCanvasSize());
 
   // Simple mouse-orbit controls
   let isDraggingLocal = false;  // shadow of module-scope isDragging
@@ -1129,6 +1202,7 @@ function initThree() {
       camera.updateProjectionMatrix();
     }
   };
+  syncCanvasSize = onResize;
   window.addEventListener('resize', onResize);
   // Bug fix 2026-06-25: canvas was sometimes rendered at 1000×500 instead of
   // the full available height (~712). The single requestAnimationFrame was
@@ -1362,6 +1436,9 @@ function updateOverlays(viewId) {
     bl.innerHTML = `drag = orbit camera<br>scroll = zoom`;
     br.innerHTML = `view ${idx + 1} / ${visibleViews.length}<br>liquid-metal E₈`;
   }
+  if (document.body.classList.contains('desktop-touch-shell') && br) {
+    br.textContent = `view ${idx + 1} / ${visibleViews.length}`;
+  }
 }
 
 // ---------- Tabs ----------
@@ -1435,10 +1512,7 @@ function startQuickStart() {
         fxRuntime.setMode(params.fxMode);
         fxRuntime.setIntensity(params.fxIntensity);
       }
-      if (bgRuntime) {
-        bgRuntime.setMode(params.bgMode);
-        bgRuntime.setIntensity(params.bgIntensity);
-      }
+      applyBackgroundPresentation();
       switchView(view, { resetSelection: false });
       saveConfig(params);
       refreshPanel();
@@ -1484,10 +1558,12 @@ function refreshPanel() {
   if (!panel) {
     buildPanel();
     syncGlobalQualityMenu();
+    syncCanvasExplorationInvite();
     return;
   }
   panel.setParams(params);
   syncGlobalQualityMenu();
+  syncCanvasExplorationInvite();
 }
 
 // ---------- Params (shared between views + GUI) ----------
@@ -1760,7 +1836,7 @@ function normalizeParams(target) {
   target.fxMode = coerceEffectMode(target.view, target.fxMode, effectQuality);
   normalizedFxByView[target.view] = target.fxMode;
   target.fxByView = normalizedFxByView;
-  target.bgMode = coerceBackgroundForQuality(target.bgMode, target.reducedMode ? 'low' : target.mobileQuality);
+  target.bgMode = normalizeBackgroundMode(target.bgMode);
   if (typeof target.cameraOrbit !== 'boolean') target.cameraOrbit = false;
   if (typeof target.autoZoom !== 'boolean') target.autoZoom = false;
   if (typeof target.autoModel !== 'boolean') target.autoModel = false;
@@ -1877,11 +1953,13 @@ function updateParam(k, v, options = {}) {
   if (options.save !== false) saveConfig(params);
   if (k === 'fxMode' && fxRuntime) fxRuntime.setMode(params.fxMode || 'none');
   if (k === 'fxIntensity' && fxRuntime) fxRuntime.setIntensity(params.fxIntensity ?? 0.5);
-  if (k === 'bgMode' && bgRuntime) bgRuntime.setMode(params.bgMode || 'void');
-  if (k === 'bgIntensity' && bgRuntime) bgRuntime.setIntensity(params.bgIntensity ?? 0.7);
+  if ((k === 'bgMode' || k === 'bgIntensity' || k === 'mobileQuality') && bgRuntime) applyBackgroundPresentation();
   if ((k === 'shape' || k === 'poly4d') && window.essayPanel) window.essayPanel.render();
   if (k === 'theme') applyTheme(params.theme);
-  if (k === 'layout') applyLayout(params.layout);
+  if (k === 'layout') {
+    applyLayout(params.layout);
+    requestAnimationFrame(() => syncCanvasSize());
+  }
   if (k === 'cameraDistance') {
     // A direct zoom-slider change returns camera control to the user instead
     // of being immediately overwritten by a running cinematic path.
@@ -2241,10 +2319,7 @@ function applyGallerySettings(preset) {
   // deep-space, plasma-storm) need bgRuntime to actually switch. Before this
   // fix, applying a preset set params.bgMode but never updated the bg-quad,
   // so the canvas stayed on whatever bg was active before.
-  if (bgRuntime) {
-    bgRuntime.setMode(params.bgMode || 'void');
-    bgRuntime.setIntensity(params.bgIntensity ?? 0.7);
-  }
+  applyBackgroundPresentation();
   // Gallery settings are already complete snapshots, so do not apply the
   // ordinary view-selection reset over the top of them.
   params.view = previousView;
@@ -3624,17 +3699,14 @@ window.__app = {
   },
   setBgMode(mode) {
     mode = normalizeBackgroundMode(mode);
-    mode = coerceBackgroundForQuality(mode, params.reducedMode ? 'low' : params.mobileQuality);
-    // Bug fix 2026-06-25: updateParam('bgMode', ...) already calls
-    // bgRuntime.setMode internally (see the k === 'bgMode' branch in
-    // updateParam). Calling it again here rebuilt the bg mesh twice per
-    // click. Trust updateParam to do it once.
+    // Keep the requested mood even when the current quality tier cannot draw
+    // it. Runtime presentation coerces to Void and restores the mood later.
     updateParam('bgMode', mode);
   },
   setBgIntensity(v) {
     const clamped = Math.max(0, Math.min(1.5, v));
     updateParam('bgIntensity', clamped);
-    if (bgRuntime) bgRuntime.setIntensity(clamped);
+    applyBackgroundPresentation();
   },
   setWeylSeed(seedArr) { updateParam('weylSeed', seedArr); },
   clearPick() {
@@ -3976,8 +4048,9 @@ window.__app = {
     // out-of-chrome experience (Part A). Esc also exits to DEFAULT_LAYOUT.
     updateParam('layout', params.presentationMode ? 'presentation' : DEFAULT_LAYOUT);
     applyLayout(params.presentationMode ? 'presentation' : DEFAULT_LAYOUT);
+    requestAnimationFrame(() => syncCanvasSize());
     saveConfig(params);
-    setStatus(params.presentationMode ? 'full screen — press Esc to exit' : 'exited full screen');
+    setStatus(params.presentationMode ? 'full screen — press Esc or use Exit full screen' : 'exited full screen');
     refreshPanel();
   },
   setTheme(name) {
@@ -3989,6 +4062,7 @@ window.__app = {
     if (!LAYOUTS.includes(name)) return;
     updateParam('layout', name);
     applyLayout(name);
+    requestAnimationFrame(() => syncCanvasSize());
     // Sync legacy presentationMode param so the existing toggle action still works
     params.presentationMode = (name === 'presentation');
   },
@@ -4017,10 +4091,7 @@ window.__app = {
       fxRuntime.setMode(params.fxMode || 'none');
       fxRuntime.setIntensity(params.fxIntensity ?? 0.5);
     }
-    if (bgRuntime) {
-      bgRuntime.setMode(params.bgMode || 'void');
-      bgRuntime.setIntensity(params.bgIntensity ?? 0.7);
-    }
+    applyBackgroundPresentation();
     cameraController.theta = params.cameraRotation;
     cameraController.phi = params.cameraPhi;
     cameraController.distance = params.cameraDistance;
@@ -4253,10 +4324,7 @@ window.__app = {
       fxRuntime.setMode('none');
       fxRuntime.setIntensity(params.fxIntensity);
     }
-    if (bgRuntime) {
-      bgRuntime.setMode(params.bgMode);
-      bgRuntime.setIntensity(params.bgIntensity);
-    }
+    applyBackgroundPresentation();
     switchView(selected.view, { resetSelection: false });
     // Reset is an explicit commit point. Persist immediately so a reload or
     // tab close cannot restore the dirty scene during the normal debounce.
@@ -4382,10 +4450,7 @@ let _starMatUniformTime = null;
 let _starGroup = null;
 function updateStarfield(t) {
   if (_starMatUniformTime) _starMatUniformTime.value = t;
-  if (_starGroup && params) {
-    const visible = !!params.showStarfield;
-    if (_starGroup.visible !== visible) _starGroup.visible = visible;
-  }
+  if (_starGroup && _starGroup.visible) _starGroup.visible = false;
 }
 // ── Per-slider auto-animation ────────────────────────────────────────────────
 // Each slider opted into params.autoSliders oscillates between its min and max.
@@ -4408,7 +4473,7 @@ function applyAutoParam(key, value) {
     syncCameraTargets();
     updateCameraFromSpherical();
   } else if (key === 'fxIntensity' && fxRuntime) fxRuntime.setIntensity(value);
-  else if (key === 'bgIntensity' && bgRuntime) bgRuntime.setIntensity(value);
+  else if (key === 'bgIntensity' && bgRuntime) applyBackgroundPresentation();
 }
 function driveAutoSliders(t) {
   const keys = params.autoSliders;
@@ -4909,6 +4974,17 @@ async function main() {
     phi: params.cameraPhi,
     dist: params.cameraDistance,
   }, null, null, params);
+  if (PLANAR_CAMERA_VIEWS.includes(params.view) && isDefaultOrbitPose(params.cameraRotation, params.cameraPhi)) {
+    const pose = cameraPoseForView(params.view);
+    params.cameraRotation = pose.theta;
+    params.cameraPhi = pose.phi;
+    params.cameraDistance = cameraDistanceForView(params.view, params.cameraDistance);
+    cameraController.restore({
+      theta: params.cameraRotation,
+      phi: params.cameraPhi,
+      dist: params.cameraDistance,
+    }, null, null, params);
+  }
   document.body.classList.toggle('presentation-mode', !!params.presentationMode);
   document.body.classList.toggle('teaching-mode', !!params.teachingMode);
 

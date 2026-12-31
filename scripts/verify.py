@@ -704,10 +704,17 @@ def smoke_dev(browser, base_url: str, *, viewport: dict[str, int] | None = None,
             """() => {
           window.__app.setMobileQuality('low');
           window.__app.setBgMode('quantum');
-          const low = { quality: window.__app.params.mobileQuality, mode: window.__app.params.bgMode };
+          const low = {
+            quality: window.__app.params.mobileQuality,
+            mode: window.__app.params.bgMode,
+            rendered: window.__app.bgRuntime?.mode,
+          };
           window.__app.setMobileQuality('high');
-          window.__app.setBgMode('quantum');
-          const high = { quality: window.__app.params.mobileQuality, mode: window.__app.params.bgMode };
+          const high = {
+            quality: window.__app.params.mobileQuality,
+            mode: window.__app.params.bgMode,
+            rendered: window.__app.bgRuntime?.mode,
+          };
           window.__app.setBgMode('void');
           return { low, high };
             }"""
@@ -715,8 +722,8 @@ def smoke_dev(browser, base_url: str, *, viewport: dict[str, int] | None = None,
     except Exception as exc:
         fail(f"Background quality script failed: {exc}")
     if quality_background != {
-        "low": {"quality": "low", "mode": "void"},
-        "high": {"quality": "high", "mode": "quantum"},
+        "low": {"quality": "low", "mode": "quantum", "rendered": "void"},
+        "high": {"quality": "high", "mode": "quantum", "rendered": "quantum"},
     }:
         fail(f"Background quality policy failed: {quality_background}")
 

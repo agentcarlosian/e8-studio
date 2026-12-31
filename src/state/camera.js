@@ -5,6 +5,25 @@ export const CAMERA_DEFAULT_DISTANCE = 6;
 export const CAMERA_TOUCH_DEFAULT_DISTANCE = 8.2;
 export const CAMERA_MIN_DISTANCE = 0.18;
 export const CAMERA_MAX_DISTANCE = 120;
+export const PLANAR_CAMERA_VIEWS = Object.freeze(['dynkin', 'tiling', 'rootlab']);
+export const DEFAULT_CAMERA_POSE = Object.freeze({ theta: Math.PI / 6, phi: Math.PI / 3 });
+export const PLANAR_CAMERA_POSE = Object.freeze({ theta: 0, phi: Math.PI / 2 });
+
+export function cameraPoseForView(view) {
+  return PLANAR_CAMERA_VIEWS.includes(view) ? PLANAR_CAMERA_POSE : DEFAULT_CAMERA_POSE;
+}
+
+export function cameraDistanceForView(view, fallback = CAMERA_DEFAULT_DISTANCE) {
+  if (view === 'tiling') return Math.max(fallback, 6.8);
+  if (view === 'rootlab') return Math.max(fallback, 6.2);
+  if (view === 'dynkin') return Math.max(fallback, 5.4);
+  return fallback;
+}
+
+export function isDefaultOrbitPose(theta, phi) {
+  return Math.abs((Number(theta) || 0) - DEFAULT_CAMERA_POSE.theta) < 1e-3
+    && Math.abs((Number(phi) || 0) - DEFAULT_CAMERA_POSE.phi) < 1e-3;
+}
 
 export function autoZoomBounds(view) {
   return {
@@ -112,9 +131,9 @@ export class CameraController {
     return moved;
   }
 
-  reset(distance, camera, target, params) {
-    this.theta = Math.PI / 6;
-    this.phi = Math.PI / 3;
+  reset(distance, camera, target, params, pose = DEFAULT_CAMERA_POSE) {
+    this.theta = Number.isFinite(pose?.theta) ? pose.theta : DEFAULT_CAMERA_POSE.theta;
+    this.phi = Number.isFinite(pose?.phi) ? pose.phi : DEFAULT_CAMERA_POSE.phi;
     this.distance = this.clampDistance(distance);
     this.syncTargets();
     this.updateCamera(camera, target, params);

@@ -104,13 +104,26 @@ body[data-layout="wide-canvas"] footer { display: none; }
 
 /* Presentation: full-screen canvas, no chrome (backwards compat with existing
    body.presentation-mode rules below) */
+body[data-layout="presentation"],
+body.presentation-mode {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "canvas";
+}
 body[data-layout="presentation"] > header,
 body[data-layout="presentation"] #panel,
-body[data-layout="presentation"] footer {
+body[data-layout="presentation"] footer,
+body.presentation-mode > header,
+body.presentation-mode #panel,
+body.presentation-mode footer {
   display: none;
 }
-body[data-layout="presentation"] main {
-  inset: 0;
+body[data-layout="presentation"] main,
+body.presentation-mode main {
+  grid-area: canvas;
+  inset: auto;
+  width: 100%;
+  height: 100%;
 }
 
 /* "Press Esc to exit full screen" hint. Only visible while the chrome is
@@ -126,19 +139,21 @@ body[data-layout="presentation"] main {
   display: none;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
-  background: rgba(8, 8, 16, 0.72);
+  padding: 8px 14px;
+  min-height: 36px;
+  background: rgba(8, 8, 16, 0.86);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  color: var(--ink-1);
+  color: var(--ink-0);
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
   letter-spacing: 0.04em;
   z-index: 90;
-  pointer-events: none;
-  opacity: 0.9;
+  pointer-events: auto;
+  opacity: 1;
+  cursor: pointer;
 }
 .fs-exit-hint kbd {
   font-family: inherit;
@@ -148,16 +163,14 @@ body[data-layout="presentation"] main {
   padding: 1px 6px;
   color: var(--ink-0);
 }
-body[data-layout="presentation"] .fs-exit-hint {
+body[data-layout="presentation"] .fs-exit-hint,
+body.presentation-mode .fs-exit-hint {
   display: inline-flex;
-  animation: fs-hint-fade 6s ease-out forwards;
 }
-@keyframes fs-hint-fade {
-  0%, 60% { opacity: 0.9; }
-  100% { opacity: 0; }
-}
-/* Keep the hint reachable: any pointer/click movement near the top re-shows it. */
-body[data-layout="presentation"] .fs-exit-hint:hover { opacity: 0.9; animation: none; }
+body[data-layout="presentation"] .fs-exit-hint:hover,
+body.presentation-mode .fs-exit-hint:hover { opacity: 1; }
+body[data-layout="presentation"] .fs-exit-hint[hidden],
+body.presentation-mode .fs-exit-hint[hidden] { display: none; }
 
 /* ---------- Header ---------- */
 
@@ -861,13 +874,31 @@ body.desktop-touch-shell .ov-tl {
   position: fixed;
   top: calc(var(--desktop-touch-vv-top, 0px) + max(29px, calc(env(safe-area-inset-top) + 15px)));
   left: calc(var(--desktop-touch-vv-left, 0px) + max(76px, calc(env(safe-area-inset-left) + 72px)));
-  max-width: max(120px, calc(var(--desktop-touch-vw, 100vw) - 190px));
+  max-width: max(108px, calc(var(--desktop-touch-vw, 100vw) - 268px));
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 body.desktop-touch-shell .ov-tl .ov-touch-detail {
-  display: none;
+  display: inline;
+}
+body.desktop-touch-shell .ov-br {
+  white-space: nowrap;
+}
+.canvas-start-here {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 132px;
+  z-index: 18;
+  max-width: 420px;
+}
+.canvas-start-here[hidden] { display: none; }
+body.desktop-touch-shell #panel .exploration-invite { display: none; }
+body:not(.desktop-touch-shell) .canvas-start-here { display: none; }
+body.desktop-touch-shell:has(#canvas-start-here:not([hidden])) .ov-br,
+body.desktop-touch-shell:has(#canvas-start-here:not([hidden])) .ov-bl {
+  visibility: hidden;
 }
 
 body.desktop-touch-shell main {

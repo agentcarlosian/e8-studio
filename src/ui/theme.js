@@ -180,4 +180,10 @@ export function applyLayout(name) {
   if (!LAYOUTS.includes(name) || name === 'default') name = DEFAULT_LAYOUT;
   document.body.setAttribute('data-layout', name);
   document.body.classList.toggle('presentation-mode', name === 'presentation');
+  const hint = document.getElementById('fs-exit-hint');
+  if (hint) {
+    const presenting = name === 'presentation';
+    hint.hidden = !presenting;
+    hint.setAttribute('aria-hidden', presenting ? 'false' : 'true');
+  }
 }
