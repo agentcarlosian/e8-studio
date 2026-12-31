@@ -260,7 +260,7 @@ def main():
             sys.exit('ERROR: Could not find module script tag in index.html')
     new_script = (
         '<script type="module">\n'
-        'import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js";\n'
+        'import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";\n'
         'import chroma from "https://cdn.jsdelivr.net/npm/chroma-js@3.2.0/+esm";\n'
         'import * as simplexNoise from "https://cdn.jsdelivr.net/npm/simplex-noise@4.0.3/+esm";\n'
         'window.__modules = window.__modules || {};\n'

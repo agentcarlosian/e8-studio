@@ -24,7 +24,7 @@
      CSS-injection risk is low). Works for dev (http), dist, and Electron. -->
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'self';
-  script-src 'self' 'sha256-+LpcqZdz7hP04xHTxJcjsMcXIg0GIZ2lS++yWpv1iH4=' 'sha256-R9G1c3kieaWHYV5kOMM3cXvcboJRePgNQR2Ife/QnkM=' 'sha256-DZTUBQlKlzoatWsJFKg/A9VV3gqwjdaNvwoiyB8tLhE=' https://cdn.jsdelivr.net file:;
+  script-src 'self' 'sha256-DZTUBQlKlzoatWsJFKg/A9VV3gqwjdaNvwoiyB8tLhE=' 'sha256-zaGhE1c42Xg7cZfOoH+oLlfvG1We/XO+bQnZd41Fj2E=' 'sha256-R9G1c3kieaWHYV5kOMM3cXvcboJRePgNQR2Ife/QnkM=' https://cdn.jsdelivr.net file:;
   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
   font-src 'self' https://fonts.gstatic.com data: file:;
   img-src 'self' data: blob: file:;
@@ -36,14 +36,14 @@
 ">
 <script>if (location.protocol === 'file:' && !location.pathname.replaceAll('\\', '/').includes('/dist/')) location.replace(new URL('dist/e8-studio.html', location.href));</script>
 
-<!-- Three.js (0.185.1), chroma-js (3.2.0), simplex-noise (4.0.3). Versions are pinned
+<!-- Three.js (0.187.0), chroma-js (3.2.0), simplex-noise (4.0.3). Versions are pinned
      exactly; the committed offline build (scripts/build_offline.py → vendor/)
      is the supply-chain-safe path that avoids CDN fetches entirely. -->
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/",
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
     "chroma-js": "https://cdn.jsdelivr.net/npm/chroma-js@3.2.0/+esm",
     "simplex-noise": "https://cdn.jsdelivr.net/npm/simplex-noise@4.0.3/+esm"
   }
