@@ -4,7 +4,7 @@
 
 - Made presentation fill the window, kept a persistent Exit full screen control, and restored the canvas after WebGL context loss without a full reload.
 - Faced Dynkin, Tiling Lab, and Root Lab toward the camera, and placed Dynkin weight labels on their nodes.
-- Showed Start Here on the phone-browser canvas, restored truncated HUD context, moved the phone scene readout below the quality chip so it no longer collides with the title, and kept planar teaching views readable on first open.
+- Showed Start Here on the phone-browser canvas, restored truncated HUD context, kept the phone title clear of the top-right readout, and kept planar teaching views readable on first open.
 - Applied catalog effects to 4D polytope faces and Platonic vertex nodes, removed the duplicate Space starfield, and kept Quasicrystal on its clean renderer.
 - Preserved a saved background mood when Low quality temporarily draws Void, and dimmed the densest environments so the figure stays readable.
 - Dismissed the Start Here chooser after any first-run path, added an explicit close control, restored View/Visuals/Learn across reloads, and kept studio keyboard shortcuts available after using the panel.
