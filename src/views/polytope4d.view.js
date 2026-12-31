@@ -12,6 +12,7 @@ import { polytopeFaces, triangulatePolytopeFaces } from '../math/polytope-faces.
 import { LineFXMaterial } from '../fx/fx-line-shader.js';
 import { FX_MODE_MAP } from '../fx/fx-shader.js';
 import { VERTEX_FX_BRANCHES, FRAGMENT_FX_BRANCHES } from '../fx/fx-branches.js';
+import { SurfaceFXMaterial, makeTriangleBarycentrics } from '../fx/fx-surface-material.js';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 
@@ -69,6 +70,7 @@ export function createPolytope4DView({ data, palette, scale: baseScale, context 
   const build = (polyName) => {
     while (group.children.length) {
       const c = group.children.pop();
+      if (c.material) context.unregisterFXMaterial?.(c.material);
       if (c.geometry) c.geometry.dispose();
       if (c.material) c.material.dispose();
     }
@@ -115,17 +117,21 @@ export function createPolytope4DView({ data, palette, scale: baseScale, context 
     const triangles = triangulatePolytopeFaces(polytopeFaces(polyName, p));
     const faceGeo = new THREE.BufferGeometry();
     faceGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(triangles.length * 9), 3));
-    const faceMesh = new THREE.Mesh(faceGeo, new THREE.MeshStandardMaterial({
+    faceGeo.setAttribute('fxBarycentric', new THREE.Float32BufferAttribute(makeTriangleBarycentrics(triangles.length), 3));
+    const faceMat = new SurfaceFXMaterial({
       color: colorAt(palette, 0.6), emissive: colorAt(palette, 0.3), emissiveIntensity: 0.15,
       transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false,
       roughness: 0.6, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
-    }));
+    });
+    const faceMesh = new THREE.Mesh(faceGeo, faceMat);
     faceMesh.name = 'polytope-faces';
     faceMesh.frustumCulled = false; // Projection bounds change with all six rotation planes.
     faceMesh.visible = runtimeParams().showFaces !== false;
     group.add(faceMesh);
     group.userData.faceMesh = faceMesh;
+    group.userData.faceMat = faceMat;
     group.userData.faceTriangles = triangles;
+    context.registerFXMaterial?.(faceMat);
 
     // Vertex points (initially at z=0; positions updated each frame)
     const vPositions = new Float32Array(verts4.length * 3);
@@ -213,7 +219,7 @@ export function createPolytope4DView({ data, palette, scale: baseScale, context 
     group.add(vPoints);
     group.userData.vPoints = vPoints;
     // Expose material so update() can set FX uniforms
-    group.userData.materials = [vMat];
+    group.userData.materials = [vMat, edgeMat, faceMat];
   };
 
   const initial = runtimeParams().poly4d || '24cell';

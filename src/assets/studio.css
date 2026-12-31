@@ -7,6 +7,12 @@ body[data-layout="wide-canvas"] {
   --studio-panel-width: clamp(300px, 25vw, 340px);
   grid-template-rows: 56px minmax(0, 1fr);
 }
+body[data-layout="presentation"],
+body.presentation-mode {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "canvas";
+}
 body:not([data-layout="wide-canvas"]):not([data-layout="presentation"]):not(.desktop-touch-shell) {
   grid-template-rows: 56px minmax(0, 1fr) 28px;
 }
@@ -72,7 +78,8 @@ body:not(.desktop-touch-shell) .global-quality-control { top: 10px; right: 20px;
 #panel .gallery-nav-current span { font-size: 12px; }
 #panel .gallery-nav-current small { font-size: 10px; }
 #panel .gallery-browse { min-height: 36px; margin-top: 7px; font-size: 12px; border-radius: 6px; }
-#panel .seg:not(.ps-view-switch) button, #panel .shape-pill { min-height: 33px; font-size: 11px; }
+#panel .seg:not(.ps-view-switch) { flex-wrap: wrap; }
+#panel .seg:not(.ps-view-switch) button, #panel .shape-pill { min-height: 36px; font-size: 11px; }
 #panel .control-label, #panel .control-value { font-size: 12px; }
 #panel .control-row { margin-top: 12px; }
 #panel .ps-help, #panel .info-box { font-size: 12px; line-height: 1.65; color: var(--ink-1); }

@@ -310,15 +310,19 @@ export function createDynkinView({ data, palette, scale: baseScale, context = {}
         // group's own world matrix is baked in via group.localToWorld().
         // Reused to avoid per-node allocation.
         const projectV = (x3, y3) => {
+          const hostEl = group.userData.lambdaContainer || canvas;
+          const host = typeof hostEl.getBoundingClientRect === 'function'
+            ? hostEl.getBoundingClientRect()
+            : rect;
           if (!cam) {
-            return { x: rect.left + W / 2 + x3 * 110, y: rect.top + H / 2 - y3 * 110 };
+            return { x: rect.left - host.left + W / 2 + x3 * 110, y: rect.top - host.top + H / 2 - y3 * 110 };
           }
           projectedNode.set(x3, y3, 0);
           group.localToWorld(projectedNode); // local diagram coords → world
           projectedNode.project(cam);        // world → normalized device coords [-1,1]
           return {
-            x: rect.left + W / 2 + (projectedNode.x * 0.5) * W,
-            y: rect.top + H / 2 - (projectedNode.y * 0.5) * H,
+            x: rect.left - host.left + W / 2 + (projectedNode.x * 0.5) * W,
+            y: rect.top - host.top + H / 2 - (projectedNode.y * 0.5) * H,
           };
         };
 

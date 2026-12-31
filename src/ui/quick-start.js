@@ -59,14 +59,15 @@ export function createQuickStart({ applyStep, onDismiss = () => {}, restoreFocus
     // A modal opened while exploring owns its Escape key until it closes.
     if (event.target?.closest?.('[aria-modal="true"]') || shouldYieldEscape()) return;
     if (event.key === 'Tab') {
-      const focusable = [...coach.querySelectorAll('button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])')];
+      const focusable = [...coach.querySelectorAll('button:not(:disabled), [href], [tabindex]:not([tabindex="-1"]), #quick-start-heading')];
       if (!focusable.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && (document.activeElement === first || document.activeElement === coach.querySelector('#quick-start-heading'))) {
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !coach.contains(active))) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && (active === last || !coach.contains(active))) {
         event.preventDefault();
         first.focus();
       }
@@ -133,7 +134,8 @@ export function createQuickStart({ applyStep, onDismiss = () => {}, restoreFocus
     coach = document.createElement('section');
     coach.id = 'quick-start-coach';
     coach.className = 'quick-start-coach';
-    coach.setAttribute('role', 'region');
+    coach.setAttribute('role', 'dialog');
+    coach.setAttribute('aria-modal', 'true');
     coach.setAttribute('aria-labelledby', 'quick-start-heading');
     coach.setAttribute('aria-describedby', 'quick-start-description');
     coach.addEventListener('click', onClick);

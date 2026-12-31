@@ -70,8 +70,8 @@ def main() -> None:
                 assert page.evaluate('window.guide.active')
                 assert page.evaluate('window.calls') == ['e8-rings']
                 assert page.evaluate('document.activeElement.id') == 'quick-start-heading'
-                assert page.locator('#quick-start-coach').get_attribute('role') == 'region'
-                assert page.locator('[aria-modal]').count() == 0, 'The guide is nonmodal'
+                assert page.locator('#quick-start-coach').get_attribute('role') == 'dialog'
+                assert page.locator('#quick-start-coach').get_attribute('aria-modal') == 'true'
                 assert page.locator('[data-quick-start="back"]').is_disabled()
                 assert page.evaluate('window.guide.start()') is False
                 assert page.evaluate('window.calls.length') == 1, 'Repeated Start must not reset the scene'
